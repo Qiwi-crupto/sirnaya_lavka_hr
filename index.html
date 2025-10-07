@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Сырная лавка — Отправка резюме</title>
+<style>
+  body{font-family:"Segoe UI", Arial, sans-serif;background:#f6f7f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}
+  .form-container{width:420px;background:#fff;padding:22px;border-radius:12px;box-shadow:0 8px 24px rgba(12,20,32,0.08)}
+  h2{text-align:center;margin:0 0 14px;color:#223}
+  label{display:block;font-weight:600;margin-top:10px}
+  .row{display:flex;gap:10px}
+  input[type="text"], input[type="tel"], input[type="number"], select, textarea, input[type="date"], input[type="time"]{
+    width:100%;padding:9px;border:1px solid #d6d9de;border-radius:8px;font-size:14px;box-sizing:border-box
+  }
+  textarea{min-height:76px;resize:vertical}
+  .small{width:48%}
+  .radio-group{display:flex;gap:12px;margin-top:6px}
+  .radio-group label{font-weight:500}
+  .buttons{display:flex;gap:10px;margin-top:12px}
+  button{flex:1;background:#28a745;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:700;cursor:pointer}
+  button[disabled]{opacity:.6;cursor:default}
+  .status{margin-top:10px;font-size:14px}
+  .preview{margin-top:8px;max-height:140px;object-fit:cover;border-radius:8px;border:1px solid #e1e3e6}
+  .note{font-size:13px;color:#666;margin-top:6px}
+</style>
+</head>
+<body>
+  <div class="form-container">
+    <h2>Сырная Лавка</h2>
+
+    <label for="fullname">ФИО *</label>
+    <input id="fullname" type="text" placeholder="Иванов Иван Иванович" />
+
+    <label for="age">Возраст *</label>
+    <input id="age" type="number" min="14" placeholder="Возраст" />
+
+    <label for="region">Место проживания (район) *</label>
+    <select id="region">
+      <option value="">Выберите район...</option>
+      <option>Чиланзар</option>
+      <option>Юнусабад</option>
+      <option>Мирзо-Улугбек</option>
+      <option>Яшнабад</option>
+      <option>Яккасарай</option>
+      <option>Сергели</option>
+      <option>Учтепа</option>
+      <option>Алмазар</option>
+      <option>Ташкентская область</option>
+      <option>Другой регион</option>
+    </select>
+
+    <label for="phone">Номер телефона *</label>
+    <input id="phone" type="tel" placeholder="+998..." />
+
+    <label for="phone2">Запасной номер</label>
+    <input id="phone2" type="tel" placeholder="+998..." />
+
+    <label for="experience">Опыт работы</label>
+    <textarea id="experience" placeholder="Опишите ваш опыт работы (компании, должности, годы)"></textarea>
+
+    <label for="languages">Какие языки знаете</label>
+    <input id="languages" type="text" placeholder="Например: Русский, Узбекский" />
+
+    <label for="vacancy">Интересующая вакансия *</label>
+    <select id="vacancy">
+      <option value="">Выберите вакансию...</option>
+      <option>Продавец-консультант</option>
+      <option>Водитель</option>
+      <option>Работник склада</option>
+      <option>Офис-менеджер</option>
+    </select>
+
+    <label>Пол</label>
+    <div class="radio-group">
+      <label><input type="radio" name="gender" value="Мужской" checked /> Мужской</label>
+      <label><input type="radio" name="gender" value="Женский" /> Женский</label>
+    </div>
+
+    <label for="salary">Желаемая зарплата (в сум)</label>
+    <input id="salary" type="number" placeholder="Например: 1500000" />
+
+    <label for="transport">Личный транспорт</label>
+    <select id="transport">
+      <option value="">Выберите...</option>
+      <option>Да</option>
+      <option>Нет</option>
+    </select>
+
+    <label>Когда удобно прийти на собеседование</label>
+    <div class="row">
+      <input id="interviewDate" type="date" />
+      <input id="interviewTime" type="time" />
+    </div>
+
+    <label for="photo">Фото (селфи)</label>
+    <input id="photo" type="file" accept="image/*" />
+    <img id="preview" class="preview" style="display:none" alt="Превью фото" />
+
+    <div class="note">Поля, отмеченные звездочкой (*), обязательны для отправки.</div>
+
+    <div class="buttons">
+      <button id="sendBtn" onclick="sendResume()">📨 Отправить резюме</button>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+<script>
+/* --- Настройки бота (используются ваши токен и chat_id) --- */
+const botToken = "8030749759:AAGw5_I1ZiiHNamAULy8Y-ogiyVcCLW0O68";
+const chatId = "-1003053981430";
+
+/* --- Вспомогательные функции --- */
+function escapeHtml(str){
+  if(!str) return "";
+  return str.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+}
+
+function getGender(){
+  const g = document.querySelector('input[name="gender"]:checked');
+  return g ? g.value : "";
+}
+
+function setStatus(text, isError=false){
+  const s = document.getElementById("status");
+  s.textContent = text;
+  s.style.color = isError ? "#b02a37" : "#1b7a2f";
+}
+
+/* --- Превью фото --- */
+const photoInput = document.getElementById("photo");
+const preview = document.getElementById("preview");
+photoInput.addEventListener("change", () => {
+  const f = photoInput.files[0];
+  if(f){
+    const url = URL.createObjectURL(f);
+    preview.src = url;
+    preview.style.display = "block";
+  } else {
+    preview.style.display = "none";
+  }
+});
+
+/* --- Очистка формы --- */
+function resetForm(){
+  document.getElementById("fullname").value = "";
+  document.getElementById("age").value = "";
+  document.getElementById("region").value = "";
+  document.getElementById("phone").value = "";
+  document.getElementById("phone2").value = "";
+  document.getElementById("experience").value = "";
+  document.getElementById("languages").value = "";
+  document.getElementById("vacancy").value = "";
+  document.querySelector('input[name="gender"][value="Мужской"]').checked = true;
+  document.getElementById("salary").value = "";
+  document.getElementById("transport").value = "";
+  document.getElementById("interviewDate").value = "";
+  document.getElementById("interviewTime").value = "";
+  document.getElementById("photo").value = "";
+  preview.style.display = "none";
+}
+
+/* --- Основная функция отправки --- */
+async function sendResume(){
+  // блокируем кнопку
+  const sendBtn = document.getElementById("sendBtn");
+  sendBtn.disabled = true;
+  setStatus("Отправка...");
+
+  try {
+    // собираем данные
+    const fullname = document.getElementById("fullname").value.trim();
+    const age = document.getElementById("age").value.trim();
+    const region = document.getElementById("region").value;
+    const phone = document.getElementById("phone").value.trim();
+    const phone2 = document.getElementById("phone2").value.trim();
+    const experience = document.getElementById("experience").value.trim();
+    const languages = document.getElementById("languages").value.trim();
+    const vacancy = document.getElementById("vacancy").value;
+    const gender = getGender();
+    const salary = document.getElementById("salary").value.trim();
+    const transport = document.getElementById("transport").value;
+    const interviewDate = document.getElementById("interviewDate").value;
+    const interviewTime = document.getElementById("interviewTime").value;
+    const photoFile = photoInput.files[0];
+
+    // валидация обязательных полей
+    if(!fullname || !age || !region || !phone || !vacancy){
+      setStatus("Пожалуйста, заполните обязательные поля (ФИО, возраст, район, телефон, вакансия).", true);
+      sendBtn.disabled = false;
+      return;
+    }
+
+    // формируем текст — используем HTML parse_mode (экранируем)
+    const lines = [];
+    lines.push("<b>📄 Новое резюме — Сырная Лавка</b>");
+    lines.push(`<b>👤 ФИО:</b> ${escapeHtml(fullname)}`);
+    lines.push(`<b>🎂 Возраст:</b> ${escapeHtml(age)}`);
+    lines.push(`<b>📍 Район:</b> ${escapeHtml(region)}`);
+    lines.push(`<b>📞 Телефон:</b> ${escapeHtml(phone)}`);
+    lines.push(`<b>☎️ Запасной номер:</b> ${escapeHtml(phone2 || "—")}`);
+    lines.push(`<b>💼 Опыт работы:</b> ${escapeHtml(experience || "—")}`);
+    lines.push(`<b>🌐 Языки:</b> ${escapeHtml(languages || "—")}`);
+    lines.push(`<b>💼 Вакансия:</b> ${escapeHtml(vacancy)}`);
+    lines.push(`<b>⚧ Пол:</b> ${escapeHtml(gender)}`);
+    lines.push(`<b>💰 Желаемая зарплата:</b> ${escapeHtml(salary || "—")}`);
+    lines.push(`<b>🚗 Личный транспорт:</b> ${escapeHtml(transport || "—")}`);
+    lines.push(`<b>📅 Дата собеседования:</b> ${escapeHtml(interviewDate || "—")}`);
+    lines.push(`<b>⏰ Время:</b> ${escapeHtml(interviewTime || "—")}`);
+
+    const captionText = lines.join("\n");
+
+    if(photoFile){
+      // отправляем фото с подписью
+      const fd = new FormData();
+      fd.append("chat_id", chatId);
+      fd.append("photo", photoFile);
+      fd.append("caption", captionText);
+      fd.append("parse_mode", "HTML");
+
+      const url = `https://api.telegram.org/bot${botToken}/sendPhoto`;
+      const res = await fetch(url, { method: "POST", body: fd });
+      const json = await res.json();
+      if(json.ok){
+        setStatus("✅ Резюме успешно отправлено (с фото).");
+        resetForm();
+      } else {
+        setStatus("Ошибка отправки: " + (json.description || "неизвестная ошибка"), true);
+      }
+    } else {
+      // если фото нет — отправляем текстовым сообщением
+      const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+      const payload = { chat_id: chatId, text: captionText, parse_mode: "HTML" };
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type":"application/json" }, body: JSON.stringify(payload) });
+      const json = await res.json();
+      if(json.ok){
+        setStatus("✅ Резюме успешно отправлено (текст).");
+        resetForm();
+      } else {
+        setStatus("Ошибка отправки: " + (json.description || "неизвестная ошибка"), true);
+      }
+    }
+  } catch(err){
+    setStatus("Ошибка: " + err.message, true);
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
